@@ -1,4 +1,4 @@
-# モンスターバトル v1.1（クリティカル攻撃）
+# モンスターバトル v1.2（モンスター固有スキル）
 import random
 
 CRITICAL_RATE = 0.20
@@ -15,6 +15,8 @@ def create_monster(choice):
     # 元データと戦闘中のデータを分離する
     monster = MONSTERS[choice].copy()
     monster["max_hp"] = monster["hp"]
+    monster["skill_used"] = False
+    monster["guard"] = False
     return monster
 
 
@@ -31,6 +33,10 @@ def attack(attacker, defender):
     is_critical = random.random() < CRITICAL_RATE
     if is_critical:
         damage *= CRITICAL_MULTIPLIER
+    if defender.get("guard", False):
+        damage = max(1, damage // 2)
+        defender["guard"] = False
+        print("強化防御でダメージを軽減！")
     defender["hp"] = update_hp(defender["hp"], damage)
     return damage, is_critical
 
@@ -75,13 +81,44 @@ def show_attack(attacker, defender, damage, label, target_label, is_critical):
           f'残りHP：{defender["hp"]}')
 
 
+SKILL_NAMES = {"リザードマン": "回復", "ドラゴン": "火炎攻撃", "ゴーレム": "強化防御"}
+
+
+def use_skill(player, cpu):
+    if player["skill_used"]:
+        print("固有スキルは使用済みです。")
+        return False
+    name = player["name"]
+    print(f'{name}の{SKILL_NAMES[name]}！')
+    if name == "リザードマン":
+        old_hp = player["hp"]
+        player["hp"] = min(player["max_hp"], old_hp + 20)
+        print(f'HPが{player["hp"] - old_hp}回復！ 残りHP：{player["hp"]}')
+    elif name == "ドラゴン":
+        damage = calculate_damage(player["atk"], cpu["def"]) * 5 // 2
+        cpu["hp"] = update_hp(cpu["hp"], damage)
+        print(f'CPUに{damage}ダメージ！ 残りHP：{cpu["hp"]}')
+    elif name == "ゴーレム":
+        player["guard"] = True
+        print("次の攻撃のダメージを半減します。")
+    player["skill_used"] = True
+    return True
+
+
 def battle(player, cpu):
     print("\n=== 戦闘開始 ===")
     while True:
         show_status(player, cpu)
-        read_choice("Enterキーで攻撃してください：", ("",))
-        damage, is_critical = attack(player, cpu)
-        show_attack(player, cpu, damage, "プレイヤー", "CPU", is_critical)
+        print("1: 通常攻撃（Enterでも可）")
+        remaining = 0 if player["skill_used"] else 1
+        print(f'2: {SKILL_NAMES[player["name"]]}（残り{remaining}回）')
+        choice = read_choice("行動を選択してください：", ("", "1", "2"))
+        if choice == "2":
+            if not use_skill(player, cpu):
+                continue
+        else:
+            damage, is_critical = attack(player, cpu)
+            show_attack(player, cpu, damage, "プレイヤー", "CPU", is_critical)
         result = judge_result(player, cpu)
         if result is not None:
             return result
