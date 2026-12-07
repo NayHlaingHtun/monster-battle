@@ -1,4 +1,9 @@
-# モンスターバトル MVP v1.0
+# モンスターバトル v1.1（クリティカル攻撃）
+import random
+
+CRITICAL_RATE = 0.20
+CRITICAL_MULTIPLIER = 2
+
 MONSTERS = {
     "1": {"name": "リザードマン", "type": "バランス型", "hp": 100, "atk": 25, "def": 10},
     "2": {"name": "ドラゴン", "type": "パワー型", "hp": 80, "atk": 32, "def": 5},
@@ -23,8 +28,11 @@ def update_hp(hp, damage):
 
 def attack(attacker, defender):
     damage = calculate_damage(attacker["atk"], defender["def"])
+    is_critical = random.random() < CRITICAL_RATE
+    if is_critical:
+        damage *= CRITICAL_MULTIPLIER
     defender["hp"] = update_hp(defender["hp"], damage)
-    return damage
+    return damage, is_critical
 
 
 def judge_result(player, cpu):
@@ -59,8 +67,10 @@ def show_status(player, cpu):
               f'ATK: {monster["atk"]} DEF: {monster["def"]}')
 
 
-def show_attack(attacker, defender, damage, label, target_label):
+def show_attack(attacker, defender, damage, label, target_label, is_critical):
     print(f'{label}の{attacker["name"]}の攻撃！')
+    if is_critical:
+        print("クリティカル攻撃！")
     print(f'{target_label}の{defender["name"]}に{damage}ダメージ！ '
           f'残りHP：{defender["hp"]}')
 
@@ -70,13 +80,13 @@ def battle(player, cpu):
     while True:
         show_status(player, cpu)
         read_choice("Enterキーで攻撃してください：", ("",))
-        damage = attack(player, cpu)
-        show_attack(player, cpu, damage, "プレイヤー", "CPU")
+        damage, is_critical = attack(player, cpu)
+        show_attack(player, cpu, damage, "プレイヤー", "CPU", is_critical)
         result = judge_result(player, cpu)
         if result is not None:
             return result
-        damage = attack(cpu, player)
-        show_attack(cpu, player, damage, "CPU", "プレイヤー")
+        damage, is_critical = attack(cpu, player)
+        show_attack(cpu, player, damage, "CPU", "プレイヤー", is_critical)
         result = judge_result(player, cpu)
         if result is not None:
             return result
